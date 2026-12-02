@@ -185,11 +185,13 @@ void ConnectionManager::Send(const std::string& message) {
 bool ConnectionManager::ValidatePort(std::string port)
 {
 	for (int i = 0; i < static_cast<int>(port.size()); ++i) {
-		if (isalpha(port[i])) {
+		if (!isdigit(port[i])) {
 			return false;
 		}
 	}
-	int int_port = std::stoi(port);
+	
+	int int_port = std::atoi(port.c_str());
+
 	if (int_port < 1 || int_port > 65535) {
 		return false;
 
