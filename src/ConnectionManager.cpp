@@ -25,16 +25,6 @@ int m_port;
 
 #define BUF_LEN 1400
 
-int GetError(std::string functionName, int clientNum = -1) {
-	int err = WSAGetLastError();
-	if (err == WSAEWOULDBLOCK)return 1;
-	if (err == WSAEISCONN)return 2;
-	if (clientNum > -1)
-		std::cout << "Client #" << clientNum << " Proxy server error: " << functionName << " code: " << err << std::endl;
-	else std::cout << functionName << ": " << err << std::endl;
-	return 0;
-}
-
 bool ConnectionManager::Init() {
 	WSADATA wsaData;
 	int result = WSAStartup(
@@ -52,7 +42,7 @@ void ConnectionManager::Exit()
 {
 	int result = WSACleanup();
 	if (result != 0) {
-		GetError("WSACleanup");
+		std::cerr << "Cleanup Error: " << WSAGetLastError() << std::endl;
 		return;
 	}
 	return;
@@ -65,7 +55,7 @@ void ConnectionManager::Connect(const std::string& ip, int port) {
     //Create a TCP socket
 	sock = socket(AF_INET,	SOCK_STREAM, IPPROTO_TCP);
 	if (sock == INVALID_SOCKET) {
-		GetError("socket");
+		std::cerr << "Socket Error: " << WSAGetLastError() << std::endl;
 		return;
 	}
 
@@ -96,18 +86,21 @@ void ConnectionManager::Connect(const std::string& ip, int port) {
 	u_long mode = 1;
 	int err = ioctlsocket(sock,FIONBIO,&mode);
 	if (err != 0) {
-		GetError("ioctlsocket");
+		std::cerr << "IO control Error: " << WSAGetLastError() << std::endl;
 		return;
 	}
 
 	//Connect to the server, don't forget to verify all return values for success!
 	int res = connect(sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
 	if (res == SOCKET_ERROR) {
-		int err = GetError("connect");
-		if (err == 1) {
+		int err = WSAGetLastError();
+		if (err == WSAEWOULDBLOCK) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
-		else return;
+		else {
+			std::cerr << "Socket Error: " << err << std::endl;
+			return;
+		}
 	}
 	//Start the running loop
 	m_running = true;
@@ -153,7 +146,7 @@ void ConnectionManager::Disconnect() {
 					0									/*Any flags, currently 0*/
 				);
 				if (byteSent == SOCKET_ERROR) {
-					GetError("send");
+					std::cerr << "Send Error: " << WSAGetLastError() << std::endl;
 					return;
 				}
 				else if (byteSent <= static_cast<int>(msg.size()))
@@ -168,7 +161,7 @@ void ConnectionManager::Disconnect() {
 		//Close the socket
 		int result = closesocket(sock);
 		if (result != 0) {
-			GetError("closesocket");
+			std::cerr << "Close Socket Error: " << WSAGetLastError() << std::endl;
 			return;
 		}
 	}
@@ -208,7 +201,7 @@ bool ConnectionManager::ValidateIP(const std::string ip)
 	hint.ai_family = AF_INET;
 	int result = getaddrinfo(ip.c_str(), nullptr, &hint, &pAddr);
 	if (result != 0) {
-		GetError("getaddrinfo");
+		std::cerr << "Get Addr Infor Error: " << WSAGetLastError() << std::endl;
 		return false;
 	}
 	
@@ -262,9 +255,9 @@ void ConnectionManager::RecvLoop() {
 						0									/*Any flags, currently 0*/
 					);
 					if (byteSent == SOCKET_ERROR) {
-						GetError("send");
-						Disconnect();
-						//return;
+						std::cerr << "Send Error: " << WSAGetLastError() << std::endl;
+						//Disconnect();
+						return;
 					}
 					else if (byteSent <= static_cast<int>(msg.size()))
 						break;
@@ -284,10 +277,10 @@ void ConnectionManager::RecvLoop() {
 		);
 
 		if (bytes == SOCKET_ERROR) {
-			int err = GetError("receive");
-			if (err != 1) {
+			int err = WSAGetLastError();
+			if (err != WSAEWOULDBLOCK) {
+				std::cerr << "Recv Error: " << err << std::endl;
 				Disconnect();
-				//return;
 			}
 		}
 		else if (bytes == 0)

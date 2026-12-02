@@ -330,16 +330,11 @@ void ChatRoomScreen::EndFrame() {
 
 std::string ChatRoomScreen::Message::WriteJsonMessage(const std::string _user, const std::string _content, int64_t _timestamp)
 {
-//    std::string user = packet["user"];
-//    std::string content = packet["content"];
-//    int64_t timestamp = packet["timestamp"];
-//    Message msg(user, content, timestamp);
     nlohmann::json message;
     message["type"] = "MESSAGE";
     message["user"] = _user;
     message["content"] = _content;
     message["timestamp"] = _timestamp;
-    
 
     return nlohmann::to_string(message);
      
